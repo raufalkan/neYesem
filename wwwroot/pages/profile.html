@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile — Ne Yesem</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../css/site.css" rel="stylesheet">
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="container py-4" style="max-width:600px">
+    <h3 class="fw-bold mb-4">🎯 Profile & Goals</h3>
+
+    <div id="bmiCard" class="card p-4 mb-4 d-none text-center">
+      <div class="row">
+        <div class="col-4">
+          <div class="stat-icon">📊</div>
+          <div class="stat-value" id="bmiVal">—</div>
+          <div class="stat-label">BMI</div>
+        </div>
+        <div class="col-4">
+          <div class="stat-icon">🔥</div>
+          <div class="stat-value" id="bmrVal">—</div>
+          <div class="stat-label">BMR</div>
+        </div>
+        <div class="col-4">
+          <div class="stat-icon">🎯</div>
+          <div class="stat-value" id="goalCal" style="color:var(--success)">—</div>
+          <div class="stat-label">Daily goal</div>
+        </div>
+      </div>
+      <div class="mt-3 p-2" style="background:#ecfeff;border-radius:10px">
+        <small>💧 Daily water goal: <strong id="waterGoalDisplay">—</strong></small>
+      </div>
+    </div>
+
+    <div class="card p-4">
+      <div class="row g-3">
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Weight (kg) *</label>
+          <input type="number" id="weight" class="form-control" min="30" max="250" step="0.5">
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Height (cm) *</label>
+          <input type="number" id="height" class="form-control" min="100" max="250">
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Age *</label>
+          <input type="number" id="age" class="form-control" min="10" max="100">
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Gender</label>
+          <select id="gender" class="form-select">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-bold" style="font-size:13px">Activity level</label>
+          <select id="activityLevel" class="form-select">
+            <option value="sedentary">Sedentary (desk job)</option>
+            <option value="light">Lightly active (1-3 days/week)</option>
+            <option value="moderate" selected>Moderately active (3-5 days/week)</option>
+            <option value="active">Active (6-7 days/week)</option>
+            <option value="veryactive">Very active (twice a day)</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Goal</label>
+          <select id="goal" class="form-select">
+            <option value="lose">Lose weight</option>
+            <option value="maintain" selected>Maintain</option>
+            <option value="gain">Gain weight</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-bold" style="font-size:13px">Diet preference</label>
+          <select id="dietPreference" class="form-select">
+            <option value="normal">Normal</option>
+            <option value="vegetarian">Vegetarian</option>
+            <option value="vegan">Vegan</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-primary flex-grow-1 py-2" id="saveBtn" onclick="saveProfile()">Save</button>
+        <button class="btn btn-outline-danger py-2" id="deleteBtn" onclick="deleteProfile()" style="display:none">Delete Profile</button>
+      </div>
+      <div id="statusMsg" class="text-center mt-3" style="font-size:13px"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/site.js"></script>
+  <script>
+    let hasProfile = false;
+
+    async function init() {
+      const auth = await requireAuth();
+      if (!auth) return;
+      injectNavbar('profile');
+
+      ['weight','height','age','gender','activityLevel','goal'].forEach(id => {
+        document.getElementById(id).addEventListener('change', previewBMR);
+        document.getElementById(id).addEventListener('input', previewBMR);
+      });
+
+      await loadProfile();
+    }
+
+    async function loadProfile() {
+      const r = await api('GET', '/api/profile');
+      if (r.ok) {
+        hasProfile = true;
+        const p = r.data;
+        document.getElementById('weight').value = p.weight;
+        document.getElementById('height').value = p.height;
+        document.getElementById('age').value = p.age;
+        document.getElementById('gender').value = p.gender;
+        document.getElementById('activityLevel').value = p.activityLevel;
+        document.getElementById('goal').value = p.goal;
+        document.getElementById('dietPreference').value = p.dietPreference;
+        document.getElementById('deleteBtn').style.display = 'inline-block';
+        document.getElementById('statusMsg').innerHTML = '<span style="color:var(--success)">✓ Profile loaded</span>';
+        showBMI(p);
+      } else {
+        document.getElementById('statusMsg').innerHTML = '<span style="color:var(--text-muted)">Enter your details to create a profile</span>';
+      }
+    }
+
+    function previewBMR() {
+      const w = parseFloat(document.getElementById('weight').value);
+      const h = parseFloat(document.getElementById('height').value);
+      const a = parseInt(document.getElementById('age').value);
+      const g = document.getElementById('gender').value;
+      if (!w || !h || !a) return;
+      const bmr = g === 'male' ? 10*w + 6.25*h - 5*a + 5 : 10*w + 6.25*h - 5*a - 161;
+      const bmi = (w / ((h/100) ** 2)).toFixed(1);
+      document.getElementById('bmiCard').classList.remove('d-none');
+      document.getElementById('bmiVal').textContent = bmi;
+      document.getElementById('bmrVal').textContent = Math.round(bmr);
+      document.getElementById('waterGoalDisplay').textContent = formatMl(Math.round(w * 35));
+    }
+
+    function showBMI(p) {
+      const bmi = (p.weight / ((p.height/100) ** 2)).toFixed(1);
+      const bmr = p.gender === 'male'
+        ? 10*p.weight + 6.25*p.height - 5*p.age + 5
+        : 10*p.weight + 6.25*p.height - 5*p.age - 161;
+      document.getElementById('bmiCard').classList.remove('d-none');
+      document.getElementById('bmiVal').textContent = bmi;
+      document.getElementById('bmrVal').textContent = Math.round(bmr);
+      document.getElementById('goalCal').textContent = p.dailyCalorieGoal;
+      document.getElementById('waterGoalDisplay').textContent = formatMl(Math.round(p.weight * 35));
+    }
+
+    async function saveProfile() {
+      const btn = document.getElementById('saveBtn');
+      const statusMsg = document.getElementById('statusMsg');
+
+      const body = {
+        weight: parseFloat(document.getElementById('weight').value),
+        height: parseFloat(document.getElementById('height').value),
+        age: parseInt(document.getElementById('age').value),
+        gender: document.getElementById('gender').value,
+        activityLevel: document.getElementById('activityLevel').value,
+        goal: document.getElementById('goal').value,
+        dietPreference: document.getElementById('dietPreference').value,
+        dailyCalorieGoal: 0
+      };
+
+      if (!body.weight || !body.height || !body.age) {
+        showToast('Weight, height and age are required!', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+
+      const method = hasProfile ? 'PUT' : 'POST';
+      const r = await api(method, '/api/profile', body);
+
+      btn.disabled = false;
+      btn.textContent = 'Save';
+
+      if (r.ok) {
+        hasProfile = true;
+        showBMI(r.data);
+        showToast('Profile saved!');
+        document.getElementById('deleteBtn').style.display = 'inline-block';
+        statusMsg.innerHTML = '<span style="color:var(--success)">✓ Profile saved successfully</span>';
+      } else {
+        const msg = r.data.message || 'Profile could not be saved.';
+        showToast(msg, 'error');
+        statusMsg.innerHTML = `<span style="color:var(--danger)">✗ ${msg}</span>`;
+      }
+    }
+
+    async function deleteProfile() {
+      if (!confirm('Delete your profile?')) return;
+      const r = await api('DELETE', '/api/profile');
+      if (r.ok) {
+        hasProfile = false;
+        showToast('Profile deleted.');
+        document.getElementById('deleteBtn').style.display = 'none';
+        document.getElementById('bmiCard').classList.add('d-none');
+        document.getElementById('statusMsg').innerHTML = '';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

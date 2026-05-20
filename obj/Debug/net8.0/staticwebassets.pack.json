@@ -1,0 +1,69 @@
+{
+  "Files": [
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/css/site.css",
+      "PackagePath": "staticwebassets/css/site.css"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/index.html",
+      "PackagePath": "staticwebassets/index.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/js/site.js",
+      "PackagePath": "staticwebassets/js/site.js"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/favorites.html",
+      "PackagePath": "staticwebassets/pages/favorites.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/foods.html",
+      "PackagePath": "staticwebassets/pages/foods.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/index.html",
+      "PackagePath": "staticwebassets/pages/index.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/login.html",
+      "PackagePath": "staticwebassets/pages/login.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/meal-log.html",
+      "PackagePath": "staticwebassets/pages/meal-log.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/profile.html",
+      "PackagePath": "staticwebassets/pages/profile.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/register.html",
+      "PackagePath": "staticwebassets/pages/register.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/swipe.html",
+      "PackagePath": "staticwebassets/pages/swipe.html"
+    },
+    {
+      "Id": "/Users/raufalkan/Downloads/Nefsem/wwwroot/pages/weekly-plan.html",
+      "PackagePath": "staticwebassets/pages/weekly-plan.html"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.Nefsem.API.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.build.Nefsem.API.props",
+      "PackagePath": "build\\Nefsem.API.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildMultiTargeting.Nefsem.API.props",
+      "PackagePath": "buildMultiTargeting\\Nefsem.API.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildTransitive.Nefsem.API.props",
+      "PackagePath": "buildTransitive\\Nefsem.API.props"
+    }
+  ],
+  "ElementsToRemove": []
+}

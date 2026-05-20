@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nefsem.API", "Nefsem.API.csproj", "{13789AE9-9318-E91A-4B7E-8FA033409C4B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{13789AE9-9318-E91A-4B7E-8FA033409C4B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13789AE9-9318-E91A-4B7E-8FA033409C4B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13789AE9-9318-E91A-4B7E-8FA033409C4B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13789AE9-9318-E91A-4B7E-8FA033409C4B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {796B9332-2B4E-44CA-B9B7-9C90217C03D6}
+	EndGlobalSection
+EndGlobal

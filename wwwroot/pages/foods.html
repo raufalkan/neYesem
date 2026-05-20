@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foods — Ne Yesem</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../css/site.css" rel="stylesheet">
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h3 class="fw-bold">🥘 Food Database</h3>
+      <button class="btn btn-primary" onclick="openAdd()">+ Add Food</button>
+    </div>
+
+    <div class="row g-2 mb-4">
+      <div class="col-md-4">
+        <input type="text" id="searchInput" class="form-control" placeholder="Search..." oninput="loadFoods()">
+      </div>
+      <div class="col-md-3">
+        <select id="mealFilter" class="form-select" onchange="loadFoods()">
+          <option value="all">All meals</option>
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snack</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="foodsTable"></div>
+  </div>
+
+  <div class="modal fade" id="foodModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTitle">Add Food</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-8"><label class="form-label">Food Name *</label><input type="text" id="fName" class="form-control"></div>
+            <div class="col-4"><label class="form-label">Emoji</label><input type="text" id="fEmoji" class="form-control" value="🍽️"></div>
+            <div class="col-6"><label class="form-label">Calories *</label><input type="number" id="fCalories" class="form-control" min="0"></div>
+            <div class="col-6"><label class="form-label">Protein (g)</label><input type="number" id="fProtein" class="form-control" min="0" step="0.1"></div>
+            <div class="col-6"><label class="form-label">Carbs (g)</label><input type="number" id="fCarbs" class="form-control" min="0" step="0.1"></div>
+            <div class="col-6"><label class="form-label">Fat (g)</label><input type="number" id="fFat" class="form-control" min="0" step="0.1"></div>
+            <div class="col-6">
+              <label class="form-label">Meal type</label>
+              <select id="fMealType" class="form-select">
+                <option value="all">All</option>
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snack">Snack</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Diet type</label>
+              <select id="fDietType" class="form-select">
+                <option value="normal">Normal</option>
+                <option value="vegetarian">Vegetarian</option>
+                <option value="vegan">Vegan</option>
+              </select>
+            </div>
+            <div class="col-12"><label class="form-label">Category</label><input type="text" id="fCategory" class="form-control" placeholder="sweet, savory, light, heavy"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="saveBtn" onclick="saveFood()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/site.js"></script>
+  <script>
+    let editId = null;
+    const modal = new bootstrap.Modal(document.getElementById('foodModal'));
+
+    async function init() {
+      const auth = await requireAuth();
+      if (!auth) return;
+      injectNavbar('foods');
+      await loadFoods();
+    }
+
+    async function loadFoods() {
+      const search = document.getElementById('searchInput').value;
+      const mealType = document.getElementById('mealFilter').value;
+      const r = await api('GET', `/api/food?search=${encodeURIComponent(search)}&mealType=${mealType}`);
+      if (!r.ok) return;
+
+      const foods = r.data;
+      if (!foods.length) {
+        document.getElementById('foodsTable').innerHTML = '<div class="text-center text-muted py-4">No foods found.</div>';
+        return;
+      }
+
+      document.getElementById('foodsTable').innerHTML = `
+        <div class="card">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead class="table-dark">
+                <tr><th>Food</th><th>Calories</th><th>P/C/F (g)</th><th>Meal</th><th>Diet</th><th></th></tr>
+              </thead>
+              <tbody>
+                ${foods.map(f => `
+                  <tr>
+                    <td>${f.emoji} <strong>${f.name}</strong></td>
+                    <td>${f.calories} kcal</td>
+                    <td class="text-muted small">${f.protein}/${f.carbs}/${f.fat}</td>
+                    <td><span class="badge bg-secondary">${mealTypeLabel(f.mealType)}</span></td>
+                    <td><span class="badge bg-info text-dark">${f.dietType}</span></td>
+                    <td>
+                      <button class="btn btn-sm btn-outline-secondary me-1" onclick='openEdit(${JSON.stringify(f)})'>✏️</button>
+                      <button class="btn btn-sm btn-outline-danger" onclick="deleteFood(${f.id})">🗑️</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function openAdd() {
+      editId = null;
+      document.getElementById('modalTitle').textContent = 'Add Food';
+      ['fName','fEmoji','fCalories','fProtein','fCarbs','fFat','fCategory'].forEach(id => {
+        document.getElementById(id).value = id === 'fEmoji' ? '🍽️' : '';
+      });
+      document.getElementById('fMealType').value = 'all';
+      document.getElementById('fDietType').value = 'normal';
+      modal.show();
+    }
+
+    function openEdit(food) {
+      editId = food.id;
+      document.getElementById('modalTitle').textContent = 'Edit Food';
+      document.getElementById('fName').value = food.name;
+      document.getElementById('fEmoji').value = food.emoji;
+      document.getElementById('fCalories').value = food.calories;
+      document.getElementById('fProtein').value = food.protein;
+      document.getElementById('fCarbs').value = food.carbs;
+      document.getElementById('fFat').value = food.fat;
+      document.getElementById('fMealType').value = food.mealType;
+      document.getElementById('fDietType').value = food.dietType;
+      document.getElementById('fCategory').value = food.category;
+      modal.show();
+    }
+
+    async function saveFood() {
+      const body = {
+        name: document.getElementById('fName').value.trim(),
+        emoji: document.getElementById('fEmoji').value.trim() || '🍽️',
+        calories: parseInt(document.getElementById('fCalories').value) || 0,
+        protein: parseFloat(document.getElementById('fProtein').value) || 0,
+        carbs: parseFloat(document.getElementById('fCarbs').value) || 0,
+        fat: parseFloat(document.getElementById('fFat').value) || 0,
+        mealType: document.getElementById('fMealType').value,
+        dietType: document.getElementById('fDietType').value,
+        category: document.getElementById('fCategory').value.trim(),
+        imageColor: '#FFF8F0',
+        isActive: true
+      };
+
+      if (!body.name) { showToast('Food name is required!', 'error'); return; }
+
+      const r = editId
+        ? await api('PUT', `/api/food/${editId}`, body)
+        : await api('POST', '/api/food', body);
+
+      if (r.ok) {
+        showToast(editId ? 'Updated!' : 'Food added!');
+        modal.hide();
+        await loadFoods();
+      } else showToast(r.data.message || 'Error', 'error');
+    }
+
+    async function deleteFood(id) {
+      if (!confirm('Delete this food?')) return;
+      const r = await api('DELETE', `/api/food/${id}`);
+      if (r.ok) { showToast('Deleted.'); await loadFoods(); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

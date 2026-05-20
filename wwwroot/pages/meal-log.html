@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Log — Ne Yesem</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../css/site.css" rel="stylesheet">
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h3 class="fw-bold">📋 Daily Log</h3>
+      <input type="date" id="dateInput" class="form-control w-auto" onchange="loadLogs()">
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-4">
+        <div class="card text-center p-3">
+          <div class="fw-bold fs-5" id="totalCal">0</div>
+          <div class="text-muted small">total kcal</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="card text-center p-3">
+          <div class="fw-bold fs-5" id="totalMeals">0</div>
+          <div class="text-muted small">meals</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="card text-center p-3">
+          <div class="fw-bold fs-5" id="goalRemain">—</div>
+          <div class="text-muted small">remaining kcal</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h5 class="fw-bold mb-3">+ Add Meal</h5>
+      <div class="row g-2">
+        <div class="col-md-5">
+          <input type="text" id="foodSearch" class="form-control" placeholder="Search food..." oninput="searchFoods()">
+          <div id="foodSuggestions" class="list-group mt-1" style="position:absolute;z-index:100;width:300px"></div>
+        </div>
+        <div class="col-md-3">
+          <select id="mealTypeSelect" class="form-select">
+            <option value="breakfast">🌅 Breakfast</option>
+            <option value="lunch">☀️ Lunch</option>
+            <option value="dinner">🌙 Dinner</option>
+            <option value="snack">🍎 Snack</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <input type="number" id="portionInput" class="form-control" value="1" min="0.5" max="5" step="0.5" placeholder="Portion">
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-primary w-100" onclick="addMeal()">Add</button>
+        </div>
+      </div>
+      <div id="selectedFood" class="mt-2 text-muted small"></div>
+    </div>
+
+    <div id="mealsContainer"></div>
+  </div>
+
+  <div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Edit Meal</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Meal type</label>
+            <select id="editMealType" class="form-select">
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch">Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snack">Snack</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Portion</label>
+            <input type="number" id="editPortion" class="form-control" min="0.5" max="5" step="0.5">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveEdit()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/site.js"></script>
+  <script>
+    let selectedFoodId = null, editLogId = null, calorieGoal = 2000;
+    const editModal = new bootstrap.Modal(document.getElementById('editModal'));
+
+    async function init() {
+      const auth = await requireAuth();
+      if (!auth) return;
+      injectNavbar('meallog');
+      document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+      document.getElementById('mealTypeSelect').value = getCurrentMealType();
+      const prof = await api('GET', '/api/profile');
+      if (prof.ok) calorieGoal = prof.data.dailyCalorieGoal;
+      await loadLogs();
+    }
+
+    async function loadLogs() {
+      const date = document.getElementById('dateInput').value;
+      const r = await api('GET', `/api/meallog?date=${date}`);
+      if (!r.ok) return;
+      const { logs, totalCalories } = r.data;
+
+      document.getElementById('totalCal').textContent = totalCalories;
+      document.getElementById('totalMeals').textContent = logs.length;
+      document.getElementById('goalRemain').textContent = Math.max(calorieGoal - totalCalories, 0);
+
+      const groups = { breakfast: [], lunch: [], dinner: [], snack: [] };
+      logs.forEach(l => { if (groups[l.mealType]) groups[l.mealType].push(l); });
+
+      const labels = { breakfast: '🌅 Breakfast', lunch: '☀️ Lunch', dinner: '🌙 Dinner', snack: '🍎 Snack' };
+      let html = '';
+      for (const [type, items] of Object.entries(groups)) {
+        if (!items.length) continue;
+        html += `<div class="card p-4 mb-3">
+          <h6 class="fw-bold mb-3">${labels[type]}</h6>
+          <table class="table table-hover mb-0">
+            <thead><tr><th>Food</th><th>Portion</th><th>Calories</th><th></th></tr></thead>
+            <tbody>`;
+        items.forEach(item => {
+          html += `<tr>
+            <td>${item.food?.emoji || '🍽️'} ${item.food?.name}</td>
+            <td>${item.portion}x</td>
+            <td>${item.caloriesConsumed} kcal</td>
+            <td>
+              <button class="btn btn-sm btn-outline-secondary me-1" onclick="openEdit(${item.id},'${item.mealType}',${item.portion})">✏️</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteLog(${item.id})">🗑️</button>
+            </td>
+          </tr>`;
+        });
+        html += `</tbody></table></div>`;
+      }
+      if (!html) html = '<div class="card p-4 text-center text-muted">No meals today. <a href="swipe.html">Swipe!</a></div>';
+      document.getElementById('mealsContainer').innerHTML = html;
+    }
+
+    let searchTimeout;
+    function searchFoods() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(async () => {
+        const q = document.getElementById('foodSearch').value.trim();
+        if (q.length < 2) { document.getElementById('foodSuggestions').innerHTML = ''; return; }
+        const r = await api('GET', `/api/food?search=${encodeURIComponent(q)}`);
+        if (!r.ok) return;
+        const sugg = document.getElementById('foodSuggestions');
+        sugg.innerHTML = r.data.slice(0, 6).map(f =>
+          `<button class="list-group-item list-group-item-action" onclick="selectFood(${f.id},'${f.name}',${f.calories})">
+            ${f.emoji} ${f.name} <span class="text-muted">${f.calories} kcal</span>
+          </button>`
+        ).join('');
+      }, 300);
+    }
+
+    function selectFood(id, name, cal) {
+      selectedFoodId = id;
+      document.getElementById('foodSearch').value = name;
+      document.getElementById('selectedFood').textContent = `Selected: ${name} (${cal} kcal)`;
+      document.getElementById('foodSuggestions').innerHTML = '';
+    }
+
+    async function addMeal() {
+      if (!selectedFoodId) { showToast('Please select a food first.', 'error'); return; }
+      const mealType = document.getElementById('mealTypeSelect').value;
+      const portion = parseFloat(document.getElementById('portionInput').value) || 1;
+      const r = await api('POST', '/api/meallog', { foodId: selectedFoodId, mealType, portion });
+      if (r.ok) {
+        showToast('Meal added!');
+        selectedFoodId = null;
+        document.getElementById('foodSearch').value = '';
+        document.getElementById('selectedFood').textContent = '';
+        await loadLogs();
+      } else showToast(r.data.message || 'Error', 'error');
+    }
+
+    function openEdit(id, mealType, portion) {
+      editLogId = id;
+      document.getElementById('editMealType').value = mealType;
+      document.getElementById('editPortion').value = portion;
+      editModal.show();
+    }
+
+    async function saveEdit() {
+      const mealType = document.getElementById('editMealType').value;
+      const portion = parseFloat(document.getElementById('editPortion').value);
+      const r = await api('PUT', `/api/meallog/${editLogId}`, { mealType, portion });
+      if (r.ok) { showToast('Updated!'); editModal.hide(); await loadLogs(); }
+      else showToast(r.data.message || 'Error', 'error');
+    }
+
+    async function deleteLog(id) {
+      if (!confirm('Delete this meal?')) return;
+      const r = await api('DELETE', `/api/meallog/${id}`);
+      if (r.ok) { showToast('Deleted.'); await loadLogs(); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

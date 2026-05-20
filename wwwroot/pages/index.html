@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home — Ne Yesem</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../css/site.css" rel="stylesheet">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container py-4" style="max-width:900px">
+    <div class="mb-4">
+      <h2 class="fw-bold" id="greeting" style="font-size:1.75rem">Loading...</h2>
+      <p class="text-muted mb-0" style="font-size:14px" id="dateLabel"></p>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon">🔥</div>
+          <div class="stat-value" id="calorieEaten">—</div>
+          <div class="stat-label">kcal eaten</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon">🎯</div>
+          <div class="stat-value" id="calorieGoal">—</div>
+          <div class="stat-label">kcal goal</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon">🍽️</div>
+          <div class="stat-value" id="mealCount">—</div>
+          <div class="stat-label">meals</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon" id="remainEmoji">💪</div>
+          <div class="stat-value" id="calorieRemain">—</div>
+          <div class="stat-label">kcal left</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-bold" style="font-size:14px">🔥 Daily calories</span>
+        <span class="text-muted" style="font-size:13px;font-weight:600" id="caloriePct">0%</span>
+      </div>
+      <div class="calorie-bar">
+        <div class="calorie-bar-fill" id="calorieBarFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="water-section mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="fw-bold" style="font-size:15px">💧 Water Tracker</div>
+          <div class="text-muted" style="font-size:12px" id="waterSubtext">Reach your daily goal</div>
+        </div>
+        <div class="text-end">
+          <div class="fw-bold" style="font-size:1.2rem;color:#0891b2" id="waterCurrent">0 ml</div>
+          <div class="text-muted" style="font-size:11px" id="waterGoalLabel">/ 2500 ml</div>
+        </div>
+      </div>
+      <div class="water-bar mb-3">
+        <div class="water-bar-fill" id="waterBarFill" style="width:0%"></div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <div class="water-glasses" id="waterGlasses"></div>
+        <div class="d-flex gap-2">
+          <button class="water-btn" onclick="addWater(200)" title="200ml">
+            <span style="font-size:13px">200</span>
+          </button>
+          <button class="water-btn" onclick="addWater(250)" title="250ml - 1 glass">
+            <span style="font-size:13px">250</span>
+          </button>
+          <button class="water-btn" onclick="addWater(500)" title="500ml - large glass">
+            <span style="font-size:13px">500</span>
+          </button>
+        </div>
+      </div>
+      <div class="text-center mt-2">
+        <small class="text-muted" id="waterPct">0% completed</small>
+      </div>
+    </div>
+
+    <div class="quick-action mb-4" style="cursor:pointer" onclick="window.location.href='swipe.html'">
+      <div style="font-size:44px;position:relative;z-index:1" id="mealEmoji">🍽️</div>
+      <h5 class="mt-2 mb-1 fw-bold" style="position:relative;z-index:1" id="mealHint">Ready to suggest!</h5>
+      <p class="mb-3 opacity-75 small" style="position:relative;z-index:1" id="mealHintSub">Swipe right, pick a meal</p>
+      <span class="btn btn-light fw-bold px-4" style="position:relative;z-index:1">What to Eat? →</span>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <div class="section-title">🍽️ Today's meals</div>
+      <div id="todayMeals">
+        <div class="text-center text-muted py-3">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/site.js"></script>
+  <script>
+    let userId, calorieGoal = 2000, waterGoal = 2500, waterTotal = 0;
+
+    async function init() {
+      const auth = await requireAuth();
+      if (!auth) return;
+      userId = auth.userId;
+
+      injectNavbar('home');
+      document.getElementById('greeting').textContent = getGreeting(auth.username);
+      document.getElementById('dateLabel').textContent = `${getGreetingEmoji()} ${formatDate(new Date())}`;
+
+      const mealType = getCurrentMealType();
+      document.getElementById('mealEmoji').textContent = mealTypeEmoji(mealType);
+      document.getElementById('mealHint').textContent = `${mealTypeLabel(mealType)} time!`;
+
+      await Promise.all([loadProfile(), loadTodayLogs(), loadWater()]);
+    }
+
+    async function loadProfile() {
+      const r = await api('GET', '/api/profile');
+      if (r.ok) {
+        calorieGoal = r.data.dailyCalorieGoal || 2000;
+        waterGoal = Math.round(r.data.weight * 35) || 2500;
+      }
+      document.getElementById('calorieGoal').textContent = calorieGoal;
+      document.getElementById('waterGoalLabel').textContent = `/ ${formatMl(waterGoal)}`;
+    }
+
+    async function loadTodayLogs() {
+      const today = new Date().toISOString().split('T')[0];
+      const r = await api('GET', `/api/meallog?date=${today}`);
+      if (!r.ok) return;
+
+      const { logs, totalCalories } = r.data;
+      const remain = calorieGoal - totalCalories;
+      const pct = Math.min(Math.round((totalCalories / calorieGoal) * 100), 100);
+
+      document.getElementById('calorieEaten').textContent = totalCalories;
+      document.getElementById('mealCount').textContent = logs.length;
+      document.getElementById('calorieRemain').textContent = Math.max(remain, 0);
+      document.getElementById('caloriePct').textContent = pct + '%';
+      document.getElementById('remainEmoji').textContent = remain < 0 ? '⚠️' : '💪';
+
+      const bar = document.getElementById('calorieBarFill');
+      bar.style.width = pct + '%';
+      if (remain < 0) bar.classList.add('over');
+      else bar.classList.remove('over');
+
+      const groups = { breakfast: [], lunch: [], dinner: [], snack: [] };
+      logs.forEach(l => { if (groups[l.mealType]) groups[l.mealType].push(l); });
+
+      const container = document.getElementById('todayMeals');
+      if (logs.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4">
+          <div style="font-size:40px;margin-bottom:8px">🍽️</div>
+          No meals added yet. <a href="swipe.html" class="fw-bold text-decoration-none" style="color:var(--accent)">What to eat?</a>
+        </div>`;
+        return;
+      }
+
+      const labels = { breakfast: '🌅 Breakfast', lunch: '☀️ Lunch', dinner: '🌙 Dinner', snack: '🍎 Snack' };
+      let html = '';
+      for (const [type, items] of Object.entries(groups)) {
+        if (!items.length) continue;
+        html += `<div class="mb-3"><div class="fw-bold mb-2" style="font-size:14px">${labels[type]}</div>`;
+        items.forEach(item => {
+          const img = getFoodImage(item.food?.name);
+          html += `<div class="meal-item">
+            <div class="meal-item-img" style="background:${item.food?.imageColor || '#f0f0f0'}">
+              ${img ? `<img src="${img}" alt="${item.food?.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span style="display:none">${item.food?.emoji || '🍽️'}</span>` : `<span>${item.food?.emoji || '🍽️'}</span>`}
+            </div>
+            <div class="flex-grow-1">
+              <div class="fw-bold" style="font-size:14px">${item.food?.name}</div>
+              <div class="text-muted" style="font-size:12px">${item.caloriesConsumed} kcal · ${item.portion}x serving</div>
+            </div>
+            <button class="btn btn-sm btn-outline-danger py-0 px-2" style="border-radius:8px" onclick="deleteLog(${item.id})">✕</button>
+          </div>`;
+        });
+        html += '</div>';
+      }
+      container.innerHTML = html;
+    }
+
+    async function loadWater() {
+      const r = await api('GET', '/api/water');
+      if (!r.ok) return;
+
+      waterTotal = r.data.totalMl;
+      waterGoal = r.data.goalMl;
+      const pct = Math.min(Math.round((waterTotal / waterGoal) * 100), 100);
+
+      document.getElementById('waterCurrent').textContent = formatMl(waterTotal);
+      document.getElementById('waterGoalLabel').textContent = `/ ${formatMl(waterGoal)}`;
+      document.getElementById('waterBarFill').style.width = pct + '%';
+      document.getElementById('waterPct').textContent = `${pct}% completed`;
+
+      if (pct >= 100) {
+        document.getElementById('waterSubtext').textContent = '🎉 Daily goal reached!';
+      } else if (pct >= 75) {
+        document.getElementById('waterSubtext').textContent = 'Almost there, keep going!';
+      } else {
+        document.getElementById('waterSubtext').textContent = `${formatMl(waterGoal - waterTotal)} more to go`;
+      }
+
+      const totalGlasses = Math.ceil(waterGoal / 250);
+      const filledGlasses = Math.floor(waterTotal / 250);
+      const glassesContainer = document.getElementById('waterGlasses');
+      let glassHtml = '';
+      for (let i = 0; i < Math.min(totalGlasses, 12); i++) {
+        glassHtml += `<div class="water-glass ${i < filledGlasses ? 'filled' : ''}">${i < filledGlasses ? '💧' : '○'}</div>`;
+      }
+      if (totalGlasses > 12) glassHtml += `<span class="text-muted" style="font-size:11px;align-self:center">+${totalGlasses - 12}</span>`;
+      glassesContainer.innerHTML = glassHtml;
+
+      startWaterReminder(waterGoal, waterTotal);
+    }
+
+    async function addWater(ml) {
+      const r = await api('POST', '/api/water', { amountMl: ml });
+      if (r.ok) {
+        showToast(`💧 ${ml}ml water added!`, 'info');
+        await loadWater();
+      }
+    }
+
+    async function deleteLog(id) {
+      const r = await api('DELETE', `/api/meallog/${id}`);
+      if (r.ok) { showToast('Meal deleted.'); await loadTodayLogs(); }
+    }
+
+    setInterval(() => { loadTodayLogs(); loadWater(); }, 30000);
+
+    init();
+  </script>
+</body>
+</html>

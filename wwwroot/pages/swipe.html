@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What to Eat? — Ne Yesem</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../css/site.css" rel="stylesheet">
+  <style>
+    #swipeStack { position: relative; height: 440px; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <div class="container py-4" style="max-width:800px">
+    <div class="d-flex justify-content-center gap-2 flex-wrap mb-4" id="mealPills">
+      <button class="meal-pill" data-type="breakfast" onclick="selectMeal('breakfast')">🌅 Breakfast</button>
+      <button class="meal-pill" data-type="lunch"     onclick="selectMeal('lunch')">☀️ Lunch</button>
+      <button class="meal-pill" data-type="dinner"    onclick="selectMeal('dinner')">🌙 Dinner</button>
+      <button class="meal-pill" data-type="snack"     onclick="selectMeal('snack')">🍎 Snack</button>
+    </div>
+
+    <div id="swipeStack"></div>
+
+    <div class="align-items-center gap-4 mt-3">
+      <button class="action-btn btn-undo" title="Undo" onclick="undoSwipe()">↩</button>
+      <button class="action-btn btn-no"  title="Skip" onclick="swipe('left')">✕</button>
+      <button class="action-btn btn-yes" title="I'll eat it!" onclick="swipe('right')">♥</button>
+      <button class="action-btn btn-fav" title="Favorite"  onclick="addFavorite()">★</button>
+    </div>
+
+    <p class="text-center text-muted mt-2" style="font-size:13px" id="cardCounter"></p>
+
+    <div class="card p-4 mt-4" id="likedSection" style="display:none">
+      <div class="section-title">✅ Selected for this meal</div>
+      <div id="likedList"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/site.js"></script>
+  <script>
+    let deck = [], history = [], liked = [];
+    let isDragging = false, startX = 0, startY = 0, deltaX = 0;
+    let topCardEl = null;
+    let activeMeal = getCurrentMealType();
+
+    async function init() {
+      const auth = await requireAuth();
+      if (!auth) return;
+      injectNavbar('swipe');
+      selectMeal(activeMeal);
+    }
+
+    function selectMeal(type) {
+      activeMeal = type;
+      document.querySelectorAll('.meal-pill').forEach(p => p.classList.toggle('active', p.dataset.type === type));
+      history = []; liked = [];
+      document.getElementById('likedSection').style.display = 'none';
+      loadFoods(type);
+    }
+
+    async function loadFoods(mealType) {
+      const r = await api('GET', `/api/food?mealType=${mealType}`);
+      if (!r.ok) return;
+      deck = [...r.data].sort(() => Math.random() - 0.5);
+      renderStack();
+    }
+
+    function renderStack() {
+      const stack = document.getElementById('swipeStack');
+      stack.innerHTML = '';
+      const show = deck.slice(0, 3);
+      if (show.length === 0) { showEmpty(); return; }
+
+      [...show].reverse().forEach((food, ri) => {
+        const i = show.length - 1 - ri;
+        const card = buildCard(food);
+        if (i === 0) {
+          card.style.zIndex = 10;
+          attachDrag(card, food);
+        } else {
+          const scale = 1 - (i * 0.04);
+          const ty = i * 10;
+          card.style.transform = `scale(${scale}) translateY(${ty}px)`;
+          card.style.zIndex = 10 - i;
+        }
+        stack.appendChild(card);
+      });
+
+      document.getElementById('cardCounter').textContent = `${deck.length} foods left`;
+    }
+
+    function buildCard(food) {
+      const card = document.createElement('div');
+      card.className = 'card swipe-card';
+      card.id = 'card-' + food.id;
+      const img = getFoodImage(food.name);
+      card.innerHTML = `
+        <div class="card-img-top" style="background:${food.imageColor}">
+          ${img ? `<img src="${img}" alt="${food.name}" onerror="this.style.display='none'">` : ''}
+          <span class="emoji-overlay">${food.emoji}</span>
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">${food.name}</h5>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge" style="background:var(--accent);color:#fff">${food.calories} kcal</span>
+            <span class="badge" style="background:#e9ecef;color:#333">${mealTypeLabel(food.mealType)}</span>
+            ${food.category ? `<span class="badge" style="background:#e9ecef;color:#333">${food.category}</span>` : ''}
+          </div>
+          <div class="macro-bar">
+            <div class="macro-item"><div class="macro-val" style="color:#ef4444">${food.protein}g</div><div class="macro-lbl">Protein</div></div>
+            <div class="macro-item"><div class="macro-val" style="color:#f59e0b">${food.carbs}g</div><div class="macro-lbl">Carbs</div></div>
+            <div class="macro-item"><div class="macro-val" style="color:#3b82f6">${food.fat}g</div><div class="macro-lbl">Fat</div></div>
+          </div>
+        </div>
+        <div class="stamp stamp-yes">Eating!</div>
+        <div class="stamp stamp-no">Skip</div>
+      `;
+      return card;
+    }
+
+    function attachDrag(card, food) {
+      topCardEl = card;
+      const onDown = e => {
+        isDragging = true;
+        startX = e.touches ? e.touches[0].clientX : e.clientX;
+        startY = e.touches ? e.touches[0].clientY : e.clientY;
+        deltaX = 0;
+        card.style.transition = 'none';
+      };
+      const onMove = e => {
+        if (!isDragging) return;
+        deltaX = (e.touches ? e.touches[0].clientX : e.clientX) - startX;
+        const dy = (e.touches ? e.touches[0].clientY : e.clientY) - startY;
+        const rot = deltaX * 0.07;
+        card.style.transform = `translate(${deltaX}px, ${dy * 0.3}px) rotate(${rot}deg)`;
+        const yes = card.querySelector('.stamp-yes');
+        const no  = card.querySelector('.stamp-no');
+        yes.style.opacity = deltaX > 20 ? Math.min((deltaX - 20) / 80, 1) : 0;
+        no.style.opacity  = deltaX < -20 ? Math.min((-deltaX - 20) / 80, 1) : 0;
+      };
+      const onUp = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (deltaX > 80) swipe('right');
+        else if (deltaX < -80) swipe('left');
+        else {
+          card.style.transition = 'transform .3s ease';
+          card.style.transform = '';
+          card.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+        }
+        deltaX = 0;
+      };
+      card.addEventListener('mousedown', onDown);
+      card.addEventListener('touchstart', onDown, { passive: true });
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('touchmove', onMove, { passive: true });
+      document.addEventListener('mouseup', onUp);
+      document.addEventListener('touchend', onUp);
+    }
+
+    function swipe(dir) {
+      if (!deck.length) return;
+      const food = deck[0];
+      history.push({ food, dir });
+
+      if (topCardEl) {
+        const tx = dir === 'right' ? 600 : -600;
+        const rot = dir === 'right' ? 25 : -25;
+        topCardEl.style.transition = 'transform .35s ease';
+        topCardEl.style.transform = `translate(${tx}px, 30px) rotate(${rot}deg)`;
+      }
+
+      deck.shift();
+
+      if (dir === 'right') {
+        liked.push(food);
+        api('POST', '/api/meallog', { foodId: food.id, mealType: activeMeal, portion: 1 })
+          .then(r => { if (r.ok) showToast(`${food.name} added to meal! 🎉`); });
+      }
+
+      setTimeout(renderStack, 320);
+      updateLiked();
+    }
+
+    function undoSwipe() {
+      if (!history.length) return;
+      const last = history.pop();
+      if (last.dir === 'right') {
+        liked = liked.filter(f => f.id !== last.food.id);
+        showToast('Undone.');
+      }
+      deck.unshift(last.food);
+      renderStack();
+      updateLiked();
+    }
+
+    async function addFavorite() {
+      if (!deck.length) return;
+      const food = deck[0];
+      const r = await api('POST', '/api/favorite', { foodId: food.id, listName: 'My Favorites' });
+      if (r.ok) showToast(`${food.name} added to favorites! ★`, 'info');
+      else showToast(r.data.message || 'Error', 'error');
+    }
+
+    function updateLiked() {
+      const section = document.getElementById('likedSection');
+      const list = document.getElementById('likedList');
+      if (!liked.length) { section.style.display = 'none'; return; }
+      section.style.display = 'block';
+      list.innerHTML = liked.map(f => {
+        const img = getFoodImage(f.name);
+        return `<div class="meal-item">
+          <div class="meal-item-img" style="background:${f.imageColor}">
+            ${img ? `<img src="${img}" alt="${f.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span style="display:none">${f.emoji}</span>` : `<span>${f.emoji}</span>`}
+          </div>
+          <div class="flex-grow-1">
+            <div class="fw-bold" style="font-size:14px">${f.name}</div>
+            <div class="text-muted" style="font-size:12px">${f.calories} kcal</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function showEmpty() {
+      const stack = document.getElementById('swipeStack');
+      stack.innerHTML = `
+        <div class="text-center">
+          <div style="font-size:64px">🎉</div>
+          <h5 class="fw-bold mt-2">That's all!</h5>
+          <p class="text-muted">You've seen all the foods.</p>
+          <button class="btn btn-primary px-4" onclick="selectMeal('${activeMeal}')">Shuffle again</button>
+        </div>`;
+      document.getElementById('cardCounter').textContent = '';
+    }
+
+    init();
+  </script>
+</body>
+</html>
